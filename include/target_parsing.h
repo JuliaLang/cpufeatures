@@ -10,6 +10,7 @@
 #define TARGET_PARSING_H
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -162,8 +163,9 @@ const FeatureBits &get_llvm_feature_mask();
 // Serialize all targets for embedding in sysimages
 std::vector<uint8_t> serialize_targets(const std::vector<LLVMTargetSpec> &targets);
 
-// Deserialize targets from binary data (expects count header from serialize_targets)
-std::vector<LLVMTargetSpec> deserialize_targets(const uint8_t *data);
+// Deserialize targets from len bytes written by serialize_targets. The data may be damaged:
+// returns nullopt if it does not hold exactly the targets it describes, and never reads past its end.
+std::optional<std::vector<LLVMTargetSpec>> deserialize_targets(const uint8_t *data, size_t len);
 
 // Result of target matching
 struct TargetMatch {
