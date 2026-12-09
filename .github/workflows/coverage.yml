@@ -2,11 +2,28 @@ name: Coverage
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+    paths: &paths
+      - '.github/workflows/coverage.yml'
+      - 'generated/**'
+      - 'include/**'
+      - 'src/**'
+      - 'tools/**'
+      - 'Makefile'
+      - 'Makefile.generate'
+      - 'codecov.yml'
+      - 'test_*.cpp'
   pull_request:
-    branches: [main]
+    paths: *paths
 
-# Codecov OIDC upload needs id-token: write so codecov-action@v5 can
+concurrency:
+  # For PRs, group by head_ref so a force-push cancels prior in-progress runs.
+  # For main pushes, head_ref is empty so we fall back to run_id (unique → no cancel).
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+# Codecov OIDC upload needs id-token: write so codecov-action can
 # mint a short-lived token (no CODECOV_TOKEN secret required).
 permissions:
   id-token: write

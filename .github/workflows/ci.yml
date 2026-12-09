@@ -1,10 +1,19 @@
 name: CI
-
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+    paths: &paths
+      - '.github/workflows/ci.yml'
+      - 'generated/**'
+      - 'include/**'
+      - 'src/**'
+      - 'tools/**'
+      - 'Makefile'
+      - 'Makefile.generate'
+      - 'test_*.cpp'
   pull_request:
-    branches: [main]
+    paths: *paths
 
 concurrency:
   # For PRs, group by head_ref so a force-push cancels prior in-progress runs.
