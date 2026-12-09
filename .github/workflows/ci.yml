@@ -22,7 +22,7 @@ jobs:
         compiler: [g++, clang++]
       fail-fast: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build library
         run: make lib CXX=${{ matrix.compiler }}
       - name: Build and run tests
@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install cross toolchain
         run: sudo apt-get update && sudo apt-get install -y g++-aarch64-linux-gnu qemu-user-static
       - name: Build library
@@ -50,7 +50,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install cross toolchain
         run: sudo apt-get update && sudo apt-get install -y g++-riscv64-linux-gnu qemu-user-static
       - name: Build library
@@ -68,7 +68,7 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -89,7 +89,7 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: msys2/setup-msys2@v2
         with:
           msystem: CLANGARM64
@@ -107,7 +107,7 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and test
         run: make test
 
@@ -116,7 +116,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and test
         run: make test
 
@@ -124,7 +124,7 @@ jobs:
   build-freebsd-x86:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Build and test
         uses: vmactions/freebsd-vm@v1
         with:
@@ -142,7 +142,7 @@ jobs:
   build-freebsd-aarch64:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Build and test
         uses: vmactions/freebsd-vm@v1
         with:
@@ -161,7 +161,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Regenerate tables
         run: make -f Makefile.generate
       - name: Check for differences
