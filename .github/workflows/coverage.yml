@@ -23,7 +23,7 @@ jobs:
       - name: Build and run with coverage
         run: make coverage-lcov
       - name: Upload to Codecov
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           files: coverage.lcov
           flags: linux-x86_64
@@ -41,7 +41,7 @@ jobs:
       - name: Build and run with coverage
         run: make coverage-lcov ARCH=aarch64
       - name: Upload to Codecov
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           files: coverage.lcov
           flags: linux-aarch64
