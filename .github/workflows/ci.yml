@@ -60,6 +60,21 @@ jobs:
       - name: Run test under QEMU
         run: qemu-riscv64-static -L /usr/riscv64-linux-gnu build/test_standalone
 
+  # LoongArch64 Linux build + test (cross-compiled, test via QEMU)
+  build-linux-loongarch64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install cross toolchain
+        run: sudo apt-get update && sudo apt-get install -y g++-13-loongarch64-linux-gnu qemu-user-static
+      - name: Build library
+        run: make lib CXX=loongarch64-linux-gnu-g++-13 ARCH=loongarch64
+      - name: Build test
+        run: make build/test_standalone CXX=loongarch64-linux-gnu-g++-13 ARCH=loongarch64
+      - name: Run test under QEMU
+        run: qemu-loongarch64-static -L /usr/loongarch64-linux-gnu build/test_standalone
+
   # Windows x86_64 build + test (native, MSYS2 UCRT64)
   build-windows-x86:
     runs-on: windows-latest
