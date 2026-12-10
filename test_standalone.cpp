@@ -301,6 +301,37 @@ int main() {
     }
     printf("  OK\n");
 
+    printf("\n--- Deserializing damaged target data ---\n");
+    {
+        std::vector<tp::LLVMTargetSpec> specs(2);
+        specs[0].cpu_name = "generic";
+        specs[1].cpu_name = "native";
+        specs[1].ext_features = "+foo";
+        specs[1].base = 0;
+        auto blob = tp::serialize_targets(specs);
+        auto out = tp::deserialize_targets(blob.data(), blob.size());
+        check(out && out->size() == 2 && (*out)[1].cpu_name == "native" &&
+              (*out)[1].ext_features == "+foo",
+              "bounded read of intact data");
+        for (size_t n = 0; n < blob.size(); n++) {
+            std::vector<uint8_t> cut(blob.begin(), blob.begin() + n);
+            check(!tp::deserialize_targets(cut.data(), cut.size()),
+                  ("data cut to " + std::to_string(n) + " bytes should be rejected").c_str());
+        }
+        auto longer = blob;
+        longer.push_back(0);
+        check(!tp::deserialize_targets(longer.data(), longer.size()),
+              "data with a byte left over should be rejected");
+        // the target count, the first feature word count, the last string length
+        for (size_t off : {size_t(0), size_t(12), blob.size() - 8}) {
+            auto bad = blob;
+            bad[off + 3] = 0x7f;
+            check(!tp::deserialize_targets(bad.data(), bad.size()),
+                  ("huge count at offset " + std::to_string(off) + " should be rejected").c_str());
+        }
+    }
+    printf("  OK\n");
+
     // Host-specific sysimage tests — calls tp::find_cpu() and
     // resolve_targets_for_llvm() against the host arch's tables, so
     // they need to be #ifdef'd.
@@ -460,7 +491,7 @@ int main() {
             auto blob = tp::serialize_targets(specs);
             check(blob.size() > 0, "serialized data should be non-empty");
 
-            auto restored = tp::deserialize_targets(blob.data());
+            auto restored = tp::deserialize_targets(blob.data(), blob.size()).value_or(std::vector<tp::LLVMTargetSpec>{});
             check(restored.size() == specs.size(), "round-trip: same count");
             for (size_t i = 0; i < specs.size() && i < restored.size(); i++) {
                 check(restored[i].cpu_name == specs[i].cpu_name,
@@ -665,7 +696,7 @@ int main() {
             auto blob = tp::serialize_targets(specs);
             check(blob.size() > 0, "serialized data should be non-empty");
 
-            auto restored = tp::deserialize_targets(blob.data());
+            auto restored = tp::deserialize_targets(blob.data(), blob.size()).value_or(std::vector<tp::LLVMTargetSpec>{});
             check(restored.size() == specs.size(), "round-trip: same count");
             for (size_t i = 0; i < specs.size() && i < restored.size(); i++) {
                 check(restored[i].cpu_name == specs[i].cpu_name,
@@ -763,7 +794,7 @@ int main() {
             auto blob = tp::serialize_targets(specs);
             check(blob.size() > 0, "serialized data should be non-empty");
 
-            auto restored = tp::deserialize_targets(blob.data());
+            auto restored = tp::deserialize_targets(blob.data(), blob.size()).value_or(std::vector<tp::LLVMTargetSpec>{});
             check(restored.size() == specs.size(), "round-trip: same count");
             for (size_t i = 0; i < specs.size() && i < restored.size(); i++) {
                 check(restored[i].cpu_name == specs[i].cpu_name,
