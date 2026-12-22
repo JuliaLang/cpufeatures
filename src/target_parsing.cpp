@@ -122,6 +122,20 @@ std::vector<ResolvedTarget> resolve_targets(
         }
 #endif
 
+        // LLVM's x86-64 baseline does not have cx16, and without it LLVM calls
+        // libatomic for 16-byte atomics, which macOS does not have. Enable it by
+        // default for the generic targets. This is before the features from the
+        // target string are applied, so that `-cx16` can still disable it, and
+        // does not affect a "native" host that was detected as "generic".
+#if defined(__x86_64__) || defined(_M_X64)
+        if (name == "generic" || name == "x86-64") {
+            FeatureBits defaults{};
+            const FeatureEntry *fe = find_feature("cx16");
+            if (fe) feature_set(&defaults, fe->bit);
+            apply_feature_delta(&rt.features, defaults, FeatureBits{});
+        }
+#endif
+
         for (const auto &feat : parsed[i].extra_features) {
             bool enable = (feat[0] == '+');
             const char *fname = feat.c_str() + 1;
