@@ -443,11 +443,14 @@ int main() {
         // Popular CPU host simulation against Julia's x86_64 CI string.
         // host_features in ResolveOptions only matters for "native" entries —
         // this sysimg string has explicit CPU names, so we skip the opts and
-        // use host->features directly for the hand-rolled subset match below.
+        // use the host's features directly for the hand-rolled subset match below.
         printf("\n--- Popular CPU host simulation (x86_64) ---\n");
         auto test_x86_host = [&](const char *host_name, const char *expected_best) {
             const tp::CPUEntry *host = tp::find_cpu(host_name);
             if (!host) { printf("  %s: NOT IN TABLE (skip)\n", host_name); return; }
+            // A host of this platform always has the baseline features
+            tp::FeatureBits host_features = host->features;
+            tp::apply_host_baseline(&host_features);
 
             auto specs = tp::resolve_targets_for_llvm(
                 "generic;sandybridge,-xsaveopt,clone_all;haswell,-rdrnd,base(1);x86-64-v4,-rdrnd,base(1)");
@@ -456,7 +459,7 @@ int main() {
             for (int i = (int)specs.size() - 1; i >= 0; i--) {
                 tp::FeatureBits target_hw, host_hw, diff;
                 tp::feature_and_out(&target_hw, &specs[i].en_features, &tp::llvm_feature_mask);
-                tp::feature_and_out(&host_hw, &host->features, &tp::llvm_feature_mask);
+                tp::feature_and_out(&host_hw, &host_features, &tp::llvm_feature_mask);
                 tp::feature_andnot(&diff, &target_hw, &host_hw);
                 if (!tp::feature_any(&diff)) { best = i; break; }
             }
@@ -477,6 +480,9 @@ int main() {
         auto test_x86_psabi = [&](const char *host_name, const char *expected_best) {
             const tp::CPUEntry *host = tp::find_cpu(host_name);
             if (!host) { printf("  %s: NOT IN TABLE (skip)\n", host_name); return; }
+            // A host of this platform always has the baseline features
+            tp::FeatureBits host_features = host->features;
+            tp::apply_host_baseline(&host_features);
 
             auto specs = tp::resolve_targets_for_llvm(
                 "generic;x86-64-v2,clone_all;x86-64-v3,-rdrnd,base(1);x86-64-v4,-rdrnd,base(1)");
@@ -485,7 +491,7 @@ int main() {
             for (int i = (int)specs.size() - 1; i >= 0; i--) {
                 tp::FeatureBits target_hw, host_hw, diff;
                 tp::feature_and_out(&target_hw, &specs[i].en_features, &tp::llvm_feature_mask);
-                tp::feature_and_out(&host_hw, &host->features, &tp::llvm_feature_mask);
+                tp::feature_and_out(&host_hw, &host_features, &tp::llvm_feature_mask);
                 tp::feature_andnot(&diff, &target_hw, &host_hw);
                 if (!tp::feature_any(&diff)) { best = i; break; }
             }
@@ -686,6 +692,9 @@ int main() {
         auto test_a64_host = [&](const char *host_name, const char *expected_best) {
             const tp::CPUEntry *host = tp::find_cpu(host_name);
             if (!host) { printf("  %s: NOT IN TABLE (skip)\n", host_name); return; }
+            // A host of this platform always has the baseline features
+            tp::FeatureBits host_features = host->features;
+            tp::apply_host_baseline(&host_features);
 
             auto specs = tp::resolve_targets_for_llvm(aarch64_ci);
 
@@ -693,7 +702,7 @@ int main() {
             for (int i = (int)specs.size() - 1; i >= 0; i--) {
                 tp::FeatureBits target_hw, host_hw, diff;
                 tp::feature_and_out(&target_hw, &specs[i].en_features, &tp::llvm_feature_mask);
-                tp::feature_and_out(&host_hw, &host->features, &tp::llvm_feature_mask);
+                tp::feature_and_out(&host_hw, &host_features, &tp::llvm_feature_mask);
                 tp::feature_andnot(&diff, &target_hw, &host_hw);
                 if (!tp::feature_any(&diff)) { best = i; break; }
             }
