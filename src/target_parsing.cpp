@@ -141,6 +141,14 @@ std::vector<ResolvedTarget> resolve_targets(
             }
         }
 
+        // The platform requires its baseline features, so every target has
+        // them, even if the target string disables them.
+        {
+            FeatureBits baseline{};
+            apply_host_baseline(&baseline);
+            apply_feature_delta(&rt.features, baseline, FeatureBits{});
+        }
+
         result.push_back(std::move(rt));
     }
 

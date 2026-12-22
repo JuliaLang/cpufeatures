@@ -341,7 +341,10 @@ static constexpr CPUIDBitMapping cpuid_features[] = {
     {1, 0, CPUIDBitMapping::ECX,  1, "pclmul"},
     {1, 0, CPUIDBitMapping::ECX,  9, "ssse3"},
     {1, 0, CPUIDBitMapping::ECX, 12, "fma"},
+#if !defined(__APPLE__)
+    // Part of the baseline on macOS
     {1, 0, CPUIDBitMapping::ECX, 13, "cx16"},
+#endif
     {1, 0, CPUIDBitMapping::ECX, 19, "sse4.1"},
     {1, 0, CPUIDBitMapping::ECX, 20, "sse4.2"},
     {1, 0, CPUIDBitMapping::ECX, 20, "crc32"},
@@ -633,6 +636,10 @@ static void for_each_schedulable_cpu(Fn &&fn) {
 static const char *const baseline_features[] = {
 #if defined(__x86_64__) || defined(_M_X64)
     "64bit",
+#endif
+#if defined(__APPLE__) && (defined(__x86_64__) || defined(_M_X64))
+    // Required for 16-byte atomics on macOS (part of the platform ABI)
+    "cx16",
 #endif
     "cx8", "cmov", "fxsr", "mmx", "sse", "sse2", "x87",
     nullptr

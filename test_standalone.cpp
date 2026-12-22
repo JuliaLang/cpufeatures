@@ -379,6 +379,56 @@ int main() {
             }
         }
 
+        // Every target has the platform's baseline features, even if the
+        // target string disables them
+        {
+            const char *target_strs[] = {
+                "generic", "native", "generic;native,clone_all",
+            };
+            for (const char *target_str : target_strs) {
+                auto specs = tp::resolve_targets_for_llvm(target_str);
+                for (size_t i = 0; i < specs.size(); i++) {
+                    for (const char *const *f = tp::get_host_feature_detection(
+                             tp::HOST_FEATURE_BASELINE); *f; f++) {
+                        const tp::FeatureEntry *fe = tp::find_feature(*f);
+                        if (!fe || !tp::feature_test(&tp::get_llvm_feature_mask(), fe->bit))
+                            continue;
+                        std::string msg = std::string("baseline feature ") + *f +
+                                          " missing from target " + std::to_string(i) +
+                                          " of " + target_str;
+                        check(tp::has_feature(specs[i].en_features, *f), msg.c_str());
+                        check(specs[i].cpu_features.find(std::string("+") + *f) !=
+                                  std::string::npos, msg.c_str());
+                    }
+                }
+            }
+        }
+
+#if defined(__x86_64__) || defined(_M_X64)
+        // macOS requires cx16 for every target. Elsewhere, it is a CPU feature
+        // like any other.
+        {
+            const char *target_strs[] = {
+                "generic", "x86-64", "k8", "generic,-cx16", "haswell,-cx16",
+            };
+            for (const char *target_str : target_strs) {
+                auto specs = tp::resolve_targets_for_llvm(target_str);
+                check(specs.size() == 1, "cx16: expected one target");
+                if (specs.empty()) continue;
+#if defined(__APPLE__)
+                bool expected = true;
+#else
+                bool expected = false;
+#endif
+                std::string msg = std::string("cx16 should be ") +
+                                  (expected ? "enabled" : "disabled") + " for " + target_str;
+                check(tp::has_feature(specs[0].en_features, "cx16") == expected, msg.c_str());
+                check((specs[0].cpu_features.find("+cx16") != std::string::npos) == expected,
+                      msg.c_str());
+            }
+        }
+#endif
+
         {
             const tp::CPUEntry *gen_cpu = tp::find_cpu("generic");
             const tp::CPUEntry *hsw_cpu = tp::find_cpu("haswell");
