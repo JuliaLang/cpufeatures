@@ -14,6 +14,7 @@
 
 #include "target_parsing.h"
 
+#include <cassert>
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
@@ -109,22 +110,12 @@ std::vector<ResolvedTarget> resolve_targets(
                 apply_detectable_features_mask(&rt.features);
         }
 
-        // On 32-bit x86, ignore all features from the table.
-        // Just use baseline features — full detection is not worth the
-        // complexity on this legacy platform, and the x86_64 tables include
-        // features like 64bit that don't apply.
+        // On 32-bit x86, ignore all features from the table, and use only
+        // the baseline features that are added below. Full detection is not
+        // worth the complexity on this legacy platform, and the x86_64 tables
+        // include features like 64bit that don't apply.
 #if defined(__i386__) || defined(_M_IX86)
-        {
-            FeatureBits baseline{};
-            static const char *baseline_names[] = {
-                "cx8", "cmov", "fxsr", "mmx", "sse", "sse2", "x87", nullptr
-            };
-            for (const char **f = baseline_names; *f; f++) {
-                const FeatureEntry *fe = find_feature(*f);
-                if (fe) feature_set(&baseline, fe->bit);
-            }
-            rt.features = baseline;
-        }
+        rt.features = FeatureBits{};
 #endif
 
         for (const auto &feat : parsed[i].extra_features) {
@@ -144,6 +135,14 @@ std::vector<ResolvedTarget> resolve_targets(
                     rt.ext_features += ',';
                 rt.ext_features += feat;
             }
+        }
+
+        // The platform requires its baseline features, so every target has
+        // them, even if the target string disables them.
+        {
+            FeatureBits baseline{};
+            apply_host_baseline(&baseline);
+            apply_feature_delta(&rt.features, baseline, FeatureBits{});
         }
 
         result.push_back(std::move(rt));
@@ -216,9 +215,17 @@ std::string build_feature_string(const FeatureBits &features,
     return result;
 }
 
-// Build LLVM feature string: hw-only, with baseline features appended
+// Build LLVM feature string: hw-only
 std::string build_llvm_feature_string(const FeatureBits &enabled,
                                               const FeatureBits &disabled) {
+#ifndef NDEBUG
+    FeatureBits baseline{};
+    apply_host_baseline(&baseline);
+    for (int w = 0; w < TARGET_FEATURE_WORDS; w++)
+        assert((baseline.bits[w] & llvm_feature_mask.bits[w] & ~enabled.bits[w]) == 0 &&
+               "enabled features must include the platform baseline");
+#endif
+
     std::string result;
     for (unsigned i = 0; i < num_features; i++) {
         if (!feature_test(&llvm_feature_mask, feature_table[i].bit))
@@ -235,13 +242,6 @@ std::string build_llvm_feature_string(const FeatureBits &enabled,
             result += feature_table[i].name;
         }
     }
-
-    // Arch-specific baseline features always required
-#if defined(__x86_64__) || defined(_M_X64)
-    result += ",+sse2,+mmx,+fxsr,+64bit,+cx8";
-#elif defined(__i386__) || defined(_M_IX86)
-    result += ",+sse2,+mmx,+fxsr,+cx8";
-#endif
 
     return result;
 }
