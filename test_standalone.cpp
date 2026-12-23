@@ -533,6 +533,40 @@ int main() {
             }
         }
 
+#if defined(__x86_64__) || defined(_M_X64)
+        // The generic targets have cx16 by default, unless it is disabled
+        {
+            auto check_cx16 = [&](const char *target_str, std::vector<bool> expected,
+                                  const tp::ResolveOptions &opts = {}) {
+                auto specs = tp::resolve_targets_for_llvm(target_str, opts);
+                check(specs.size() == expected.size(),
+                      (std::string("cx16: wrong number of targets for ") + target_str).c_str());
+                for (size_t i = 0; i < specs.size() && i < expected.size(); i++) {
+                    std::string msg = std::string("cx16 should be ") + (expected[i] ? "enabled" : "disabled") +
+                                      " in target " + std::to_string(i) + " of " + target_str;
+                    check(tp::has_feature(specs[i].en_features, "cx16") == expected[i], msg.c_str());
+                    check(tp::has_feature(specs[i].dis_features, "cx16") != expected[i], msg.c_str());
+                    check((specs[i].cpu_features.find("+cx16") != std::string::npos) == expected[i], msg.c_str());
+                }
+            };
+            check_cx16("generic", {true});
+            check_cx16("x86-64", {true});
+            check_cx16("generic,+avx,clone_all", {true});
+            check_cx16("generic,-cx16", {false});
+            check_cx16("generic;x86-64,-cx16,clone_all;generic,base(1)", {true, false, true});
+            check_cx16("k8;haswell", {false, true});
+
+            // A host is not assumed to have it, even if its model is unknown
+            const tp::CPUEntry *gen_cpu = tp::find_cpu("generic");
+            if (gen_cpu) {
+                tp::ResolveOptions host_opts;
+                host_opts.host_features = &gen_cpu->features;
+                host_opts.host_cpu = "generic";
+                check_cx16("native", {false}, host_opts);
+            }
+        }
+#endif
+
         {
             const tp::CPUEntry *gen_cpu = tp::find_cpu("generic");
             const tp::CPUEntry *hsw_cpu = tp::find_cpu("haswell");
