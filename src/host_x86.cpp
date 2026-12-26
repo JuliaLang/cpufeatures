@@ -36,6 +36,25 @@ static CPUIDResult cpuid(unsigned leaf, unsigned subleaf = 0) {
     return r;
 }
 
+struct CPUIDCache {
+    struct {
+        unsigned leaf, subleaf;
+        CPUIDResult result;
+    } entries[8];
+    unsigned count = 0;
+};
+
+static CPUIDResult cached_cpuid(CPUIDCache &cache, unsigned leaf, unsigned subleaf) {
+    for (unsigned i = 0; i < cache.count; i++) {
+        if (cache.entries[i].leaf == leaf && cache.entries[i].subleaf == subleaf)
+            return cache.entries[i].result;
+    }
+    CPUIDResult r = cpuid(leaf, subleaf);
+    if (cache.count < 8)
+        cache.entries[cache.count++] = {leaf, subleaf, r};
+    return r;
+}
+
 static unsigned cpuid_max_leaf() {
     return cpuid(0).eax;
 }
@@ -456,13 +475,7 @@ static FeatureBits compute_features_on_current_core(const FeatureBits &baseline)
     unsigned max_ext = cpuid_max_ext_leaf();
 
     // Walk the table, cache CPUID results to avoid redundant calls
-    struct {
-        unsigned leaf, subleaf;
-        CPUIDResult result;
-        bool valid;
-    } cache[8] = {};
-    unsigned cache_count = 0;
-
+    CPUIDCache cache;
     for (const auto &entry : cpuid_features) {
         const FeatureEntry *f = find_feature(entry.feature_name);
         assert(f && "cpuid_features names a feature missing from the table");
@@ -473,26 +486,11 @@ static FeatureBits compute_features_on_current_core(const FeatureBits &baseline)
             feature_set(&to_disable, f->bit);
             continue;
         }
-        if (entry.leaf == 7 && entry.subleaf > cpuid(7, 0).eax) {
+        if (entry.leaf == 7 && entry.subleaf > cached_cpuid(cache, 7, 0).eax) {
             feature_set(&to_disable, f->bit);
             continue;
         }
-        CPUIDResult r = {};
-        bool found = false;
-        for (unsigned c = 0; c < cache_count; c++) {
-            if (cache[c].leaf == entry.leaf && cache[c].subleaf == entry.subleaf) {
-                r = cache[c].result;
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
-            r = cpuid(entry.leaf, entry.subleaf);
-            if (cache_count < 8) {
-                cache[cache_count] = {entry.leaf, entry.subleaf, r, true};
-                cache_count++;
-            }
-        }
+        CPUIDResult r = cached_cpuid(cache, entry.leaf, entry.subleaf);
 
         unsigned reg_val = 0;
         switch (entry.reg) {
